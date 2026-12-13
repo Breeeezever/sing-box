@@ -54,7 +54,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
       - name: Cache Go modules
         uses: actions/cache/restore@v4
@@ -145,7 +145,7 @@ jobs:
         if: ${{ ! matrix.legacy_win7 }}
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
       - name: Cache Go modules
         uses: actions/cache/restore@v4
@@ -160,7 +160,7 @@ jobs:
         with:
           path: |
             ~/go/go_win7
-          key: go_win7_1275
+          key: go_win7_12610
       - name: Setup Go for Windows 7
         if: matrix.legacy_win7 && steps.cache-go-for-windows7.outputs.cache-hit != 'true'
         env:
@@ -195,9 +195,6 @@ jobs:
           rm -f ~/cronet-go/naiveproxy/src/build/linux/sysroot_scripts/keyring.gpg
           cd ~/cronet-go
           GPG_TTY=/dev/null ./naiveproxy/src/build/linux/sysroot_scripts/generate_keyring.sh
-      - name: Patch OpenWrt toolchain download
-        if: matrix.naive && matrix.variant == 'musl'
-        run: git -C ~/cronet-go/naiveproxy apply < .github/cronet_get_openwrt.patch
       - name: Download Chromium toolchain
         if: matrix.naive && matrix.variant != 'purego'
         run: |
@@ -493,7 +490,7 @@ jobs:
         if: ${{ ! matrix.legacy_osx }}
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
       - name: Cache Go modules
         uses: actions/cache/restore@v4
@@ -508,7 +505,7 @@ jobs:
         with:
           path: |
             ~/go/go_osx
-          key: go_osx_1275
+          key: go_osx_12610
       - name: Setup Go for macOS 10.13
         if: matrix.legacy_osx && steps.cache-go-for-macos1013.outputs.cache-hit != 'true'
         env:
@@ -592,8 +589,12 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
+      - name: Patch Go for Windows ARM64
+        if: matrix.arch == 'arm64'
+        shell: bash
+        run: .github/patch_go_for_windows_arm64.sh
       - name: Cache Go modules
         uses: actions/cache@v4
         with:
@@ -695,7 +696,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
       - name: Cache Go modules
         uses: actions/cache@v4
@@ -713,37 +714,25 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Cache Kotlin
-        id: cache-kotlin
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/kotlinc
-          key: kotlin-compiler-linux-2.4.10
-      - name: Setup Kotlin
-        if: steps.cache-kotlin.outputs.cache-hit != 'true'
-        working-directory: ${{ runner.temp }}
+      - name: Set tag
         run: |-
-          curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.4.10/kotlin-compiler-2.4.10.zip -o kotlin.zip
-          echo '473dd66c7a3ef4b182065b3da670466c1bf2773a9dbb0ed8b33a39fe9d4f876d  kotlin.zip' | sha256sum -c -
-          unzip -q kotlin.zip
-          rm kotlin.zip
-      - name: Configure Kotlin
-        working-directory: ${{ runner.temp }}
-        run: |-
-          echo "$PWD/kotlinc/bin" >> "$GITHUB_PATH"
-          echo "KOTLIN_HOME=$PWD/kotlinc" >> "$GITHUB_ENV"
+          git ls-remote --exit-code --tags origin v${{ needs.calculate_version.outputs.version }} || echo "PUBLISHED=false" >> "$GITHUB_ENV"
+          git tag v${{ needs.calculate_version.outputs.version }} -f
       - name: Build library
-        run: make lib_android TARGET=android/${{ matrix.go_arch }} VERSION=${{ needs.calculate_version.outputs.version }} OUT=dist/${{ matrix.go_arch }}
+        run: |-
+          make lib_install
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          go run ./cmd/internal/build_libbox -target android -platform android/${{ matrix.go_arch }}
+          mkdir -p dist/${{ matrix.go_arch }}
+          mv libbox.aar libbox-legacy.aar dist/${{ matrix.go_arch }}
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
-          GOTOOLCHAIN: local
       - name: Upload library
         uses: actions/upload-artifact@v4
         with:
           name: libbox-android-${{ matrix.go_arch }}
           path: dist
           compression-level: 0
-          if-no-files-found: error
   build_android:
     name: Build Android (${{ matrix.variant }})
     if: (github.event_name != 'workflow_dispatch' || inputs.build == 'All' || inputs.build == 'Android') && github.ref != 'refs/heads/oldstable'
@@ -771,7 +760,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
       - name: Cache Go modules
         uses: actions/cache/restore@v4
@@ -879,7 +868,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
       - name: Cache Go modules
         uses: actions/cache/restore@v4
@@ -992,8 +981,12 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
+      - name: Patch Go for Windows ARM64
+        if: matrix.desktop_arch == 'arm64'
+        shell: bash
+        run: .github/patch_go_for_windows_arm64.sh
       - name: Cache Go modules
         uses: actions/cache@v4
         with:
@@ -1104,7 +1097,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
       - name: Cache Go modules
         uses: actions/cache@v4
@@ -1247,7 +1240,7 @@ jobs:
           name: binary-linux-client-${{ matrix.desktop_arch }}
           path: 'dist'
   build_apple_library:
-    name: Build Apple library (${{ matrix.platform }})
+    name: Build Apple library (${{ matrix.artifact }})
     runs-on: ${{ matrix.build && 'xcode-27' || 'ubuntu-latest' }}
     if: github.event_name != 'workflow_dispatch' || inputs.build == 'All' || inputs.build == 'Apple' || inputs.build == 'Apple-release' || inputs.build == 'iOS' || inputs.build == 'macOS' || inputs.build == 'tvOS' || inputs.build == 'macOS-standalone' || inputs.build == 'iOS-jailbreak'
     needs:
@@ -1256,14 +1249,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: ios
-            target: ios/arm64
+          - artifact: ios-arm64
+            platform: ios/arm64
             build: ${{ github.event_name != 'workflow_dispatch' || inputs.build == 'All' || inputs.build == 'Apple' || inputs.build == 'Apple-release' || inputs.build == 'iOS' || inputs.build == 'iOS-jailbreak' }}
-          - platform: tvos
-            target: tvos/arm64
+          - artifact: tvos-arm64
+            platform: tvos/arm64
             build: ${{ github.event_name == 'workflow_dispatch' && (inputs.build == 'All' || inputs.build == 'Apple' || inputs.build == 'tvOS') }}
-          - platform: macos
-            target: macos
+          - artifact: macos-arm64
+            platform: macos/arm64
+            build: ${{ github.event_name != 'workflow_dispatch' || inputs.build == 'All' || inputs.build == 'Apple' || inputs.build == 'Apple-release' || inputs.build == 'macOS' || inputs.build == 'macOS-standalone' }}
+          - artifact: macos-amd64
+            platform: macos/amd64
             build: ${{ github.event_name != 'workflow_dispatch' || inputs.build == 'All' || inputs.build == 'Apple' || inputs.build == 'Apple-release' || inputs.build == 'macOS' || inputs.build == 'macOS-standalone' }}
     steps:
       - name: Checkout
@@ -1275,10 +1271,10 @@ jobs:
         if: matrix.build
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
       - name: Patch Go for iOS
-        if: matrix.build && (matrix.platform == 'ios' || matrix.platform == 'tvos')
+        if: matrix.build && (matrix.platform == 'ios/arm64' || matrix.platform == 'tvos/arm64')
         run: .github/patch_go_for_ios.sh
       - name: Cache Go modules
         if: matrix.build
@@ -1292,21 +1288,28 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/go-build
-          key: libbox-go-build-${{ matrix.platform }}-1.27.5-${{ hashFiles('go.sum') }}
-          restore-keys: libbox-go-build-${{ matrix.platform }}-1.27.5-
+          key: libbox-go-build-${{ matrix.artifact }}-1.26.10-${{ hashFiles('go.sum') }}
+          restore-keys: libbox-go-build-${{ matrix.artifact }}-1.26.10-
+      - name: Set tag
+        if: matrix.build
+        run: git tag v${{ needs.calculate_version.outputs.version }} -f
       - name: Build library
         if: matrix.build
         env:
           GOTOOLCHAIN: local
-        run: make lib_apple TARGET=${{ matrix.target }} VERSION=${{ needs.calculate_version.outputs.version }} OUT=dist
+        run: |-
+          make lib_install
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          go run ./cmd/internal/build_libbox -target apple -platform ${{ matrix.platform }}
+          mkdir -p dist
+          tar -cf dist/Libbox-${{ matrix.artifact }}.tar Libbox.xcframework
       - name: Upload library
         if: matrix.build
         uses: actions/upload-artifact@v4
         with:
-          name: libbox-apple-${{ matrix.platform }}
-          path: dist/Libbox
+          name: libbox-apple-${{ matrix.artifact }}
+          path: dist
           compression-level: 1
-          if-no-files-found: error
   build_apple:
     name: Build Apple release clients
     runs-on: ${{ matrix.if && 'xcode-27' || 'ubuntu-latest' }}
@@ -1323,6 +1326,7 @@ jobs:
             type: standalone
             platform: macos
             variant: all
+            library_arch: '*'
             scheme: ''
             destination: ''
             archive: ''
@@ -1334,6 +1338,7 @@ jobs:
             type: jailbreak
             platform: ios
             variant: ''
+            library_arch: ''
             scheme: ''
             destination: ''
             archive: ''
@@ -1353,7 +1358,7 @@ jobs:
         if: matrix.if
         uses: actions/setup-go@v5
         with:
-          go-version: 1.27.5
+          go-version: 1.26.10
           cache: false
       - name: Cache Go modules
         if: matrix.if
@@ -1522,8 +1527,24 @@ jobs:
         if: matrix.if
         uses: actions/download-artifact@v4
         with:
-          name: libbox-apple-${{ matrix.platform }}
-          path: clients/apple/Frameworks/Libbox
+          pattern: ${{ matrix.type == 'standalone' && format('libbox-apple-macos-{0}', matrix.library_arch) || format('libbox-apple-{0}-*', matrix.platform) }}
+          path: libbox-inputs
+          merge-multiple: true
+      - name: Prepare library
+        if: matrix.if
+        run: |-
+          mkdir -p libbox-slices
+          library_inputs=()
+          for library_archive in libbox-inputs/*.tar; do
+            slice_name=$(basename "$library_archive" .tar)
+            slice_path="libbox-slices/$slice_name"
+            mkdir -p "$slice_path"
+            tar -xf "$library_archive" -C "$slice_path"
+            library_inputs+=("$slice_path/Libbox.xcframework")
+          done
+          go run ./cmd/internal/merge_apple_xcframework \
+            -output clients/apple/Libbox.xcframework \
+            "${library_inputs[@]}"
       - name: Update project version
         if: matrix.if && matrix.type == 'app-store' && github.event_name == 'workflow_dispatch'
         run: |-
@@ -1540,14 +1561,12 @@ jobs:
         run: |-
           cd clients/apple
           xcodebuild archive \
-            -skipMacroValidation \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -scheme "${{ matrix.scheme }}" \
             -configuration Release \
             -destination "${{ matrix.destination }}" \
-            -archivePath "${{ matrix.archive }}" \
-            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) TESTFLIGHT'
+            -archivePath "${{ matrix.archive }}"
         env:
           DISABLE_SWIFTLINT: "1"
       - name: Upload to App Store Connect
@@ -1644,6 +1663,7 @@ jobs:
             upload_extension: ipa
             altool_platform: ios
             variant: ''
+            library_arch: ''
           - name: macOS
             if: ${{ inputs.build == 'All' || inputs.build == 'Apple' || inputs.build == 'macOS' }}
             type: app-store
@@ -1655,6 +1675,7 @@ jobs:
             upload_extension: pkg
             altool_platform: macos
             variant: ''
+            library_arch: ''
           - name: tvOS
             if: ${{ inputs.build == 'All' || inputs.build == 'Apple' || inputs.build == 'tvOS' }}
             type: app-store
@@ -1666,6 +1687,7 @@ jobs:
             upload_extension: ipa
             altool_platform: appletvos
             variant: ''
+            library_arch: ''
     steps: *build_apple_steps
   upload:
     name: Upload builds
