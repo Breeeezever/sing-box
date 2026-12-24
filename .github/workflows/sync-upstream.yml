@@ -2,7 +2,7 @@ name: Sync upstream (mirror)
 
 on:
   schedule:
-    - cron: "8 16 * * *"
+    - cron: "8 16 * * 3"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
       UPSTREAM: "SagerNet/sing-box"
       UPSTREAM_BRANCH: "testing"
       FORK_BRANCH: "testing"
-      BIWEEKLY: "false"
+      BIWEEKLY: "true"
       SNAPSHOT_BASE: "4047513ce96be7e0e8ea33a05480e0d733d8944f"
     steps:
       - name: Sync and verify the default branch
