@@ -42,7 +42,7 @@ func newRuleActionRouteOptions(options option.RawRouteOptionsActionOptions) (Rul
 	}, nil
 }
 
-func NewRuleAction(logger logger.ContextLogger, action option.RuleAction) (adapter.RuleAction, error) {
+func NewRuleAction(ctx context.Context, logger logger.ContextLogger, action option.RuleAction) (adapter.RuleAction, error) {
 	switch action.Action {
 	case "":
 		return nil, nil
@@ -51,10 +51,12 @@ func NewRuleAction(logger logger.ContextLogger, action option.RuleAction) (adapt
 		if err != nil {
 			return nil, err
 		}
-		return &RuleActionRoute{
-			Outbound:               action.RouteOptions.Outbound,
-			RuleActionRouteOptions: routeOptions,
-		}, nil
+		result := &RuleActionRoute{RuleActionRouteOptions: routeOptions}
+		err = adapter.BindOutboundReference(ctx, action.RouteOptions.Outbound, &result.Outbound)
+		if err != nil {
+			return nil, err
+		}
+		return result, nil
 	case C.RuleActionTypeRouteOptions:
 		routeOptions, err := newRuleActionRouteOptions(option.RawRouteOptionsActionOptions(action.RouteOptionsOptions))
 		if err != nil {
@@ -66,10 +68,12 @@ func NewRuleAction(logger logger.ContextLogger, action option.RuleAction) (adapt
 		if err != nil {
 			return nil, err
 		}
-		return &RuleActionBypass{
-			Outbound:               action.BypassOptions.Outbound,
-			RuleActionRouteOptions: routeOptions,
-		}, nil
+		result := &RuleActionBypass{RuleActionRouteOptions: routeOptions}
+		err = adapter.BindOutboundReference(ctx, action.BypassOptions.Outbound, &result.Outbound)
+		if err != nil {
+			return nil, err
+		}
+		return result, nil
 	case C.RuleActionTypeReject:
 		return &RuleActionReject{
 			Method: action.RejectOptions.Method,
@@ -86,6 +90,7 @@ func NewRuleAction(logger logger.ContextLogger, action option.RuleAction) (adapt
 		return sniffAction, sniffAction.build()
 	case C.RuleActionTypeResolve:
 		return &RuleActionResolve{
+			RouteOnly:              action.ResolveOptions.RouteOnly,
 			Server:                 action.ResolveOptions.Server,
 			Timeout:                time.Duration(action.ResolveOptions.Timeout),
 			Strategy:               C.DomainStrategy(action.ResolveOptions.Strategy),
@@ -482,6 +487,10 @@ func (r *RuleActionSniff) build() error {
 			r.PacketSniffers = append(r.PacketSniffers, sniff.DomainNameQuery)
 		case C.ProtocolSTUN:
 			r.PacketSniffers = append(r.PacketSniffers, sniff.STUNMessage)
+		case C.ProtocolWireGuard:
+			r.PacketSniffers = append(r.PacketSniffers, sniff.WireGuard)
+		case C.ProtocolTailscaleDisco:
+			r.PacketSniffers = append(r.PacketSniffers, sniff.TailscaleDisco)
 		case C.ProtocolBitTorrent:
 			r.StreamSniffers = append(r.StreamSniffers, sniff.BitTorrent)
 			r.PacketSniffers = append(r.PacketSniffers, sniff.UTP)
@@ -514,6 +523,7 @@ func (r *RuleActionSniff) String() string {
 }
 
 type RuleActionResolve struct {
+	RouteOnly              bool
 	Server                 string
 	Timeout                time.Duration
 	Strategy               C.DomainStrategy
@@ -531,6 +541,9 @@ func (r *RuleActionResolve) String() string {
 	var options []string
 	if r.Server != "" {
 		options = append(options, r.Server)
+	}
+	if r.RouteOnly {
+		options = append(options, "route_only")
 	}
 	if r.Strategy != C.DomainStrategyAsIS {
 		options = append(options, F.ToString(option.DomainStrategy(r.Strategy)))

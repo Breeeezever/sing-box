@@ -160,7 +160,7 @@ func (r *DNSRuleAction) UnmarshalJSONContext(ctx context.Context, data []byte) e
 }
 
 type _RouteActionOptions struct {
-	Outbound string `json:"outbound,omitempty" reference:"outbound"`
+	Outbound OutboundReference `json:"outbound,omitzero"`
 	RawRouteOptionsActionOptions
 }
 
@@ -315,11 +315,12 @@ func (r *RejectActionOptions) UnmarshalJSONContext(ctx context.Context, bytes []
 }
 
 type RouteActionSniff struct {
-	Sniffer badoption.Listable[string] `json:"sniffer,omitempty" enum:"tls,http,quic,dns,stun,bittorrent,dtls,ssh,rdp,ntp"`
+	Sniffer badoption.Listable[string] `json:"sniffer,omitempty" enum:"tls,http,quic,dns,stun,wireguard,tailscale-disco,bittorrent,dtls,ssh,rdp,ntp"`
 	Timeout badoption.Duration         `json:"timeout,omitempty"`
 }
 
 type RouteActionResolve struct {
+	RouteOnly              bool                  `json:"route_only,omitempty"`
 	Server                 string                `json:"server,omitempty" reference:"dns_server"`
 	Timeout                badoption.Duration    `json:"timeout,omitempty"`
 	Strategy               DomainStrategy        `json:"strategy,omitempty"`

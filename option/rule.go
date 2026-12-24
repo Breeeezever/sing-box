@@ -142,7 +142,7 @@ type RawDefaultRule struct {
 	IPVersion                int                                                                         `json:"ip_version,omitempty" enum:"4,6"`
 	Network                  badoption.Listable[string]                                                  `json:"network,omitempty" enum:"tcp,udp,icmp"`
 	AuthUser                 badoption.Listable[string]                                                  `json:"auth_user,omitempty"`
-	Protocol                 badoption.Listable[string]                                                  `json:"protocol,omitempty" enum:"tls,http,quic,dns,stun,bittorrent,dtls,ssh,rdp,ntp"`
+	Protocol                 badoption.Listable[string]                                                  `json:"protocol,omitempty" enum:"tls,http,quic,dns,stun,wireguard,tailscale-disco,bittorrent,dtls,ssh,rdp,ntp"`
 	Client                   badoption.Listable[string]                                                  `json:"client,omitempty"`
 	Domain                   badoption.Listable[string]                                                  `json:"domain,omitempty"`
 	DomainSuffix             badoption.Listable[string]                                                  `json:"domain_suffix,omitempty"`
@@ -263,7 +263,7 @@ func unmarshalDefaultRuleContext(ctx context.Context, data []byte, rule *Default
 	if err != nil {
 		return err
 	}
-	if depth > 0 && rawAction == "" && routeOptions == (RouteActionOptions{}) {
+	if depth > 0 && rawAction == "" && reflect.DeepEqual(routeOptions, RouteActionOptions{}) {
 		rule.RuleAction = RuleAction{}
 	}
 	return nil
@@ -287,7 +287,7 @@ func unmarshalLogicalRuleContext(ctx context.Context, data []byte, rule *Logical
 	if err != nil {
 		return err
 	}
-	if depth > 0 && rawAction == "" && routeOptions == (RouteActionOptions{}) {
+	if depth > 0 && rawAction == "" && reflect.DeepEqual(routeOptions, RouteActionOptions{}) {
 		rule.RuleAction = RuleAction{}
 	}
 	return nil
