@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: "10 16 * * *"
   workflow_dispatch:
+    inputs:
+      tags:
+        description: Space-separated upstream tags. Leave empty to follow the latest stable and prerelease.
+        required: false
+        type: string
+      max_mb:
+        description: Optional transfer budget in MiB for this run.
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -19,6 +28,8 @@ jobs:
     timeout-minutes: 325
     env:
       GH_TOKEN: ${{ github.token }}
+      REQUESTED_TAGS: ${{ inputs.tags }}
+      REQUESTED_MAX_MIB: ${{ inputs.max_mb }}
       UPSTREAM: "SagerNet/sing-box"
       MODE: "latest-pair"
       SKIP_TAGS: ""
@@ -48,7 +59,10 @@ jobs:
           MODE = os.environ["MODE"]
           SKIP_TAGS = set(os.environ["SKIP_TAGS"].split())
           MAX_RELEASES = int(os.environ["MAX_RELEASES"])
-          MAX_BYTES = int(os.environ["MAX_MIB"]) * 1024**2
+          MAX_BYTES = int(os.environ.get("REQUESTED_MAX_MIB") or os.environ["MAX_MIB"]) * 1024**2
+          REQUESTED_TAGS = set(os.environ.get("REQUESTED_TAGS", "").split())
+          if MAX_BYTES <= 0:
+              raise ValueError("The transfer budget must be positive.")
           DEADLINE = time.monotonic() + int(os.environ["MAX_MINUTES"]) * 60
           API = "https://api.github.com/"
           MARKER = f"<!-- fork-release-mirror:{SOURCE} -->"
@@ -119,6 +133,12 @@ jobs:
               ).endswith(MARKER)
 
           def select_releases(upstream, dest):
+              if REQUESTED_TAGS:
+                  selected = [rel for rel in upstream if rel["tag_name"] in REQUESTED_TAGS]
+                  absent = REQUESTED_TAGS - {rel["tag_name"] for rel in selected}
+                  if absent:
+                      raise ValueError(f"Unknown or excluded upstream tags: {sorted(absent)!r}")
+                  return selected
               if MODE == "all":
                   return upstream
               if MODE == "latest-pair":
@@ -150,9 +170,9 @@ jobs:
               try:
                   request(API + f"repos/{TARGET}/git/refs", "POST", {"ref": ref, "sha": sha})
               except HTTPError as error:
-                  if error.code != 422:
+                  if error.code not in {403, 422}:
                       raise
-                  # A separate fetch transfers the object if GitHub cannot resolve it in the fork.
+                  # Try Git transport when this reference cannot be created through the API.
                   git("fetch", "--no-tags", f"https://github.com/{SOURCE}.git", f"+{ref}:refs/mirror/tag")
                   if git("rev-parse", "refs/mirror/tag").strip() != sha:
                       raise RuntimeError("upstream tag moved during sync")
